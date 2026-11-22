@@ -65,9 +65,11 @@ export const rolePermissions: Record<TeamRole, TeamPermissions> = {
     canManageWebsite: false,
     canManageSettings: false,
   },
+  // Content / community managers: the content calendar and the website only.
+  // No client questionnaires, client projects, submissions or monthly intake.
   account_manager: {
     canManageAccess: false,
-    canViewQuestionnaires: true,
+    canViewQuestionnaires: false,
     canViewMonthlyIntake: false,
     canManageContentCalendar: true,
     canViewSubmissions: false,

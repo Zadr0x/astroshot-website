@@ -29,6 +29,14 @@ type Props = {
   onSubmitted: () => void;
   phase?: "setup" | "monthly";
   isClinic?: boolean;
+  /**
+   * Fields the setup brief collects but the monthly brief owns (the month plan,
+   * previous-ads context). Merged over the payload right before POST so the API
+   * validator, which always checks the monthly fields, sees them.
+   */
+  extraPayload?: Record<string, unknown>;
+  /** Fired instead of onSubmitted when the setup brief is submitted. */
+  onSubmitSetup?: (payload: MediaBuyingClinicQuestionnairePayload) => void;
 };
 
 type AutoSaveState = "idle" | "saving" | "saved" | "error";
@@ -54,13 +62,26 @@ const REQUIRED_BY_STEP: Record<string, string[]> = {
     "leadsAccess.accessPixel",
     "leadsAccess.accessInbox",
   ],
-  monthPlan: [
-    "monthPlan.promoting",
-    "monthPlan.primaryGoal",
-    "monthPlan.adBudgetExact",
-    "monthPlan.monthlyBookingTarget",
-    "monthPlan.servicePrice",
-  ],
+};
+
+// The month plan is part of the setup brief (step 06) for clinics, so it is only
+// ever required while that step is actually on screen.
+const MONTH_PLAN_REQUIRED = [
+  "monthPlan.promoting",
+  "monthPlan.primaryGoal",
+  "monthPlan.adBudgetExact",
+  "monthPlan.monthlyBookingTarget",
+  "monthPlan.servicePrice",
+];
+
+// Setup briefs end on the month plan: the API validates promoting, the Meta
+// budget, the booking target and the service price on every submission.
+const setupMonthPlanSection: QuestionnaireSection = {
+  id: "setupMonthPlan",
+  eyebrow: "06 / This Month",
+  title: "What are we promoting now?",
+  description:
+    "What goes live this month, the goal, the ad budget paid to Meta, what a booking is worth, and what would make the month a success.",
 };
 
 const accessChecklist: Array<{ key: string; label: string }> = [
@@ -260,6 +281,8 @@ export default function MediaBuyingClinicQuestionnaire({
   onSubmitted,
   phase = "setup",
   isClinic = true,
+  extraPayload,
+  onSubmitSetup,
 }: Props) {
   const [payload, setPayload] = useState<MediaBuyingClinicQuestionnairePayload>(() => {
     const initial = emptyMediaBuyingClinicQuestionnairePayload();
@@ -267,6 +290,18 @@ export default function MediaBuyingClinicQuestionnaire({
     return initial;
   });
   const [activeStep, setActiveStep] = useState(0);
+  // Setup briefs collect this month's plan into their own slice and hand it up on
+  // submit; it is merged into the payload right before POST.
+  const [setupMonthPlanDraft, setSetupMonthPlanDraft] = useState<MediaBuyingClinicQuestionnairePayload>(() => {
+    const initial = emptyMediaBuyingClinicQuestionnairePayload();
+    const seed = (extraPayload as { monthPlan?: MediaBuyingClinicQuestionnairePayload["monthPlan"] } | undefined)?.monthPlan;
+    if (seed) initial.monthPlan = { ...initial.monthPlan, ...seed };
+    return initial;
+  });
+  const setSetupMonthPlanField = (path: string, value: unknown) => {
+    setSetupMonthPlanDraft((current) => updatePath(current, path.split("."), value));
+    setAutoSaveState("idle");
+  };
   const [touchedSteps, setTouchedSteps] = useState<Record<number, true>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -282,7 +317,7 @@ export default function MediaBuyingClinicQuestionnaire({
 
   const visibleSections: QuestionnaireSection[] = (phase === "monthly"
     ? mediaBuyingClinicMonthlySections
-    : mediaBuyingClinicQuestionnaireSections
+    : [...mediaBuyingClinicQuestionnaireSections, setupMonthPlanSection]
   ).filter((item) => {
     if (!isClinic && item.id === "doctors") return false;
     if (!isClinic && item.id === "leadsAccess") return false;
@@ -307,7 +342,14 @@ export default function MediaBuyingClinicQuestionnaire({
         (path) => path !== "identity.mohApproval" && path !== "identity.mohOwner"
       );
     }
-    const base = REQUIRED_BY_STEP[stepId] ?? [];
+    let base = REQUIRED_BY_STEP[stepId] ?? [];
+    // A setup brief keeps its month plan in the extra payload until submit, so it
+    // must not be graded against the local form state.
+    if (stepId === "monthPlan") {
+      base = extraPayload
+        ? MONTH_PLAN_REQUIRED.filter((path) => !isPathFilled(extraPayload, path))
+        : MONTH_PLAN_REQUIRED;
+    }
     // MoH owner is only required when the clinic says they already have approval.
     if (stepId === "identity" && payload.identity.mohApproval === "Yes" && !base.includes("identity.mohOwner")) {
       return [...base, "identity.mohOwner"];
@@ -315,8 +357,15 @@ export default function MediaBuyingClinicQuestionnaire({
     return base;
   };
 
+  // The setup brief stores the month plan outside the form payload; the monthly
+  // brief owns it directly. Grade whichever copy is authoritative.
+  const validationSource: MediaBuyingClinicQuestionnairePayload =
+    extraPayload && section.id === "monthPlan"
+      ? ({ ...payload, ...extraPayload } as MediaBuyingClinicQuestionnairePayload)
+      : payload;
+
   const invalidPathsFor = (stepId: string): string[] =>
-    activeRequired(stepId).filter((path) => !isPathFilled(payload, path));
+    activeRequired(stepId).filter((path) => !isPathFilled(validationSource, path));
 
   const isStepValid = (index: number): boolean => {
     const target = visibleSections[index];
@@ -716,6 +765,19 @@ export default function MediaBuyingClinicQuestionnaire({
       return;
     }
 
+    // Setup briefs are not submitted here — the portal merges the month plan
+    // into the payload and continues to the monthly brief.
+    if (onSubmitSetup) {
+      submittingRef.current = true;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      onSubmitSetup(payload);
+      submittingRef.current = false;
+      return;
+    }
+
     setSubmitting(true);
     // Set BEFORE clearing the timer. A timer callback may already be past its
     // submittingRef check and awaiting its fetch; the flag must be true first
@@ -731,7 +793,10 @@ export default function MediaBuyingClinicQuestionnaire({
     const res = await fetch("/api/client-questionnaire", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questionnaireType: "media_buying_clinic", questionnaire: payload }),
+      body: JSON.stringify({
+        questionnaireType: "media_buying_clinic",
+        questionnaire: extraPayload ? { ...payload, ...extraPayload } : payload,
+      }),
     });
 
     setSubmitting(false);
@@ -1116,6 +1181,64 @@ export default function MediaBuyingClinicQuestionnaire({
                     )}
                   </>
                 )}
+              </div>
+            )}
+
+            {/* Set-up, last step: this month's plan. The API validates these on
+                every submit, so they have to be visible inside the setup brief
+                rather than hidden behind a phase the portal never opened. */}
+            {section.id === "setupMonthPlan" && (
+              <div className="space-y-6">
+                <AreaField
+                  label="What do you want to promote this month?"
+                  path="__setupMonthPlan.promoting"
+                  payload={setupMonthPlanDraft}
+                  setField={setSetupMonthPlanField}
+                  placeholder="A service, an offer, a doctor, the clinic as a whole…"
+                  required
+                  invalid={showErrorFor("monthPlan.promoting")}
+                />
+                <div className="grid gap-4 md:grid-cols-2">
+                  <SelectField
+                    label="Primary goal for this month"
+                    path="__setupMonthPlan.primaryGoal"
+                    payload={setupMonthPlanDraft}
+                    setField={setSetupMonthPlanField}
+                    options={mediaBuyingPrimaryGoalOptions}
+                    required
+                    invalid={showErrorFor("monthPlan.primaryGoal")}
+                  />
+                  <TextField
+                    label="Monthly ad budget paid to Meta, in KWD"
+                    path="__setupMonthPlan.adBudgetExact"
+                    payload={setupMonthPlanDraft}
+                    setField={setSetupMonthPlanField}
+                    placeholder="e.g. 800"
+                    hint="This is the ad budget paid to Meta. It does not include Astroshot's fee."
+                    inputMode="numeric"
+                    required
+                    invalid={showErrorFor("monthPlan.adBudgetExact")}
+                  />
+                  <TextField
+                    label="How many bookings a month would make you happy?"
+                    path="__setupMonthPlan.monthlyBookingTarget"
+                    payload={setupMonthPlanDraft}
+                    setField={setSetupMonthPlanField}
+                    placeholder="e.g. 40 bookings, or 3 new patients per doctor"
+                    required
+                    invalid={showErrorFor("monthPlan.monthlyBookingTarget")}
+                  />
+                  <TextField
+                    label="Price of the service we're promoting (KWD)"
+                    path="__setupMonthPlan.servicePrice"
+                    payload={setupMonthPlanDraft}
+                    setField={setSetupMonthPlanField}
+                    placeholder="e.g. 250 per session"
+                    inputMode="numeric"
+                    required
+                    invalid={showErrorFor("monthPlan.servicePrice")}
+                  />
+                </div>
               </div>
             )}
 

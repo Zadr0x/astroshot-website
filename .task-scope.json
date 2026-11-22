@@ -1,0 +1,9 @@
+{
+  "task": "arms-clinic-questionnaire-month-plan-step",
+  "allowed": [
+    "app/client/media-buying-clinic-questionnaire.tsx",
+    "app/client/page.tsx",
+    "lib/access-control.ts",
+    ".task-scope.json"
+  ]
+}

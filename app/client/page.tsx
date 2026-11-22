@@ -89,6 +89,9 @@ export default function ClientPortalPage() {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [portalView, setPortalView] = useState<PortalView>("dashboard");
+  // Media buying clinic: the setup brief ends on the month plan and hands it up
+  // here, so the monthly brief can post it with the rest of the answers.
+  const [mediaBuyingSetupMonthPlan, setMediaBuyingSetupMonthPlan] = useState<Record<string, unknown>>({});
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("monthly");
   const [activeStep, setActiveStep] = useState(0);
   const [payload, setPayload] = useState<QuestionnairePayload>(() => emptyQuestionnairePayload());
@@ -1880,6 +1883,19 @@ export default function ClientPortalPage() {
         onSubmitted={() => {
           setSubmitted(true);
           setQuestionnaireSubmitted(true);
+        }}
+        onSubmitSetup={(setupAnswers) => {
+          // The setup brief now carries the whole month plan (promoting, ad
+          // budget, booking target, service price). The API still validates the
+          // monthly payload, so the setup submit merges the month plan in
+          // rather than posting a payload that is guaranteed to 400.
+          const monthPlan = (setupAnswers as { monthPlan?: Record<string, unknown> }).monthPlan ?? {};
+          setMediaBuyingSetupMonthPlan(monthPlan);
+          setPortalView("questionnaire");
+        }}
+        extraPayload={{
+          monthPlan: mediaBuyingSetupMonthPlan,
+          previousAds: { hasRunAds: "Yes" },
         }}
       />
     );
