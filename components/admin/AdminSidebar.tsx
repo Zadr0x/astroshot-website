@@ -2,25 +2,71 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-const navItems = [
+type NavItem = { href: string; label: string; icon: string; permission?: string };
+
+// Astroshot work surfaces. These pages have always existed but were never linked
+// from the sidebar, so they were only reachable by typing the URL.
+const workItems: NavItem[] = [
+  { href: "/admin/client-projects", label: "Client Projects", icon: "⧉", permission: "canViewQuestionnaires" },
+  { href: "/admin/questionnaires", label: "Questionnaires", icon: "◎", permission: "canViewQuestionnaires" },
+  { href: "/admin/monthly-intake", label: "Monthly Intake", icon: "⇩", permission: "canViewMonthlyIntake" },
+  { href: "/admin/ai-factory", label: "AI Factory", icon: "✦", permission: "canUseAiTools" },
+  { href: "/admin/content-calendar", label: "Content Calendar", icon: "▦", permission: "canManageContentCalendar" },
+];
+
+// Website CMS surfaces.
+const cmsItems: NavItem[] = [
   { href: "/admin", label: "Overview", icon: "◈" },
   { href: "/admin/projects", label: "Projects", icon: "⬡" },
   { href: "/admin/blog", label: "Blog", icon: "✍" },
   { href: "/admin/services", label: "Services", icon: "⚡" },
   { href: "/admin/clients", label: "Clients", icon: "★" },
   { href: "/admin/content", label: "Site Content", icon: "✦" },
-  { href: "/admin/submissions", label: "Form Submissions", icon: "◎" },
+  { href: "/admin/submissions", label: "Form Submissions", icon: "◎", permission: "canViewSubmissions" },
   { href: "/admin/careers", label: "Careers", icon: "◑" },
   { href: "/admin/settings", label: "Settings", icon: "⚙" },
 ];
+
+type AccountPermissions = Record<string, boolean>;
 
 export default function AdminSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [permissions, setPermissions] = useState<AccountPermissions | null>(null);
+
+  // Nav items with an explicit permission are hidden until we know the account.
+  // Items without one (website CMS) stay visible exactly as before.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      try {
+        const res = await fetch("/api/admin/me", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { account?: { permissions?: AccountPermissions } };
+        if (!cancelled) setPermissions(data.account?.permissions ?? null);
+      } catch {
+        /* leave permissions null — gated items stay hidden, CMS items still show */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const canSee = (item: NavItem) => (!item.permission ? true : Boolean(permissions?.[item.permission]));
+
+  const groups = [
+    { title: "Astroshot Work", items: workItems },
+    { title: "Website CMS", items: cmsItems },
+  ];
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -44,23 +90,34 @@ export default function AdminSidebar() {
       </div>
 
       <nav className="flex-1 p-4 overflow-y-auto">
-        <div className="space-y-1">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
-                isActive(item.href)
-                  ? "border-l-2 border-[#01F17C] bg-[#01F17C]/10 text-[#01F17C] pl-[10px]"
-                  : "text-[#666666] hover:text-white hover:bg-white/5"
-              }`}
-            >
-              <span className="text-base w-5 text-center shrink-0">{item.icon}</span>
-              <span>{item.label}</span>
-            </Link>
-          ))}
-        </div>
+        {groups.map((group) => {
+          const visible = group.items.filter((item) => canSee(item));
+          if (visible.length === 0) return null;
+          return (
+            <div key={group.title} className="mb-5">
+              <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/25">
+                {group.title}
+              </p>
+              <div className="space-y-1">
+                {visible.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                      isActive(item.href)
+                        ? "border-l-2 border-[#01F17C] bg-[#01F17C]/10 text-[#01F17C] pl-[10px]"
+                        : "text-[#666666] hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <span className="text-base w-5 text-center shrink-0">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </nav>
 
       <div className="p-4 border-t border-white/10 space-y-3">
