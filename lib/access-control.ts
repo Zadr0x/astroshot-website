@@ -5,7 +5,6 @@ export type TeamRole = "admin" | "team_manager" | "account_manager" | "website_c
 export type TeamPermissions = {
   canManageAccess: boolean;
   canViewQuestionnaires: boolean;
-  canAddArmsIdeas?: boolean;
   canViewMonthlyIntake: boolean;
   canManageContentCalendar: boolean;
   canViewSubmissions: boolean;
@@ -66,8 +65,7 @@ export const rolePermissions: Record<TeamRole, TeamPermissions> = {
     canManageWebsite: false,
     canManageSettings: false,
   },
-  // Content / community managers: the content calendar and the website only.
-  // No client questionnaires, client projects, submissions or monthly intake.
+  // Calendar-only defaults; explicitly delegated client access is per account.
   account_manager: {
     canManageAccess: false,
     canViewQuestionnaires: false,

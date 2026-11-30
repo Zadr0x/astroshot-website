@@ -114,8 +114,10 @@ export async function GET(request: Request) {
   if (response) return response;
 
   const config = await getAccessConfig();
-  const clients = config.clients.filter((client) => client.active);
-  const username = new URL(request.url).searchParams.get("client")?.trim() || clients[0]?.username || "";
+  const clients = config.clients.filter((client) => client.active).map(({ username, clientName }) => ({ username, clientName }));
+  const params = new URL(request.url).searchParams;
+  if (params.get("list") === "1") return NextResponse.json({ clients }, { headers: { "Cache-Control": "private, no-store" } });
+  const username = params.get("client")?.trim() || clients[0]?.username || "";
   const client = clients.find((entry) => entry.username === username);
 
   if (!client) {
@@ -123,8 +125,10 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { workspace } = await readClientProjectWorkspace(client.username, client.clientName);
-    const related = await getClientProjectRelatedData(client.username, client.clientName);
+    const [{ workspace }, related] = await Promise.all([
+      readClientProjectWorkspace(client.username, client.clientName),
+      getClientProjectRelatedData(client.username, client.clientName),
+    ]);
     return NextResponse.json({ clients, workspace, related });
   } catch (error) {
     console.error("Admin client project workspace read failed:", error);

@@ -10,7 +10,6 @@ type NavItem = { href: string; label: string; icon: string; permission?: string 
 // Astroshot work surfaces. These pages have always existed but were never linked
 // from the sidebar, so they were only reachable by typing the URL.
 const workItems: NavItem[] = [
-  { href: "/admin/client-ideas", label: "Arms Center Ideas", icon: "⧉", permission: "canAddArmsIdeas" },
   { href: "/admin/client-projects", label: "Client Projects", icon: "⧉", permission: "canViewQuestionnaires" },
   { href: "/admin/questionnaires", label: "Questionnaires", icon: "◎", permission: "canViewQuestionnaires" },
   { href: "/admin/monthly-intake", label: "Monthly Intake", icon: "⇩", permission: "canViewMonthlyIntake" },

@@ -2,12 +2,12 @@
 
 export const dynamic = "force-dynamic";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { supabase } from "@/lib/supabase";
-import type { ClientPortalAccount } from "@/lib/access-control";
+type ProjectClient = { username: string; clientName: string };
 import type { BrandAssetFile, BrandGuidelineItem, BrandSampleLink, ClientProjectWorkspace, ContentBriefProduct, ContentBriefSampleImage, ContentBriefVideo, IdeaProposalItem, MoodboardImage, TimelineItem, VisualApprovalItem } from "@/lib/client-project-work";
 import type { AiFactory, CalendarAiAsset } from "@/lib/content-calendar";
 import type { BrandQuestionnairePayload, ExplanatoryAnimationQuestionnairePayload, MonthlyProductFocus, QuestionnairePayload } from "@/lib/client-questionnaire";
@@ -143,7 +143,7 @@ function newContentBriefSampleImage(index: number, url = ""): ContentBriefSample
 
 export default function AdminClientProjectsPage() {
   const router = useRouter();
-  const [clients, setClients] = useState<ClientPortalAccount[]>([]);
+  const [clients, setClients] = useState<ProjectClient[]>([]);
   const [selectedClient, setSelectedClient] = useState("");
   const [workspace, setWorkspace] = useState<ClientProjectWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
@@ -159,44 +159,58 @@ export default function AdminClientProjectsPage() {
   const [uploadingContentBriefId, setUploadingContentBriefId] = useState<string | null>(null);
   const [relatedData, setRelatedData] = useState<RelatedClientProjectData>({ questionnaire: null, monthlyIntakes: [], calendars: [] });
 
-  const loadWorkspace = useCallback(async (token?: string, clientUsername = selectedClient) => {
-    setLoading(true);
-    setMessage("");
-    const { data: { session } } = token ? { data: { session: { access_token: token } } } : await supabase.auth.getSession();
-    if (!session) {
-      router.push("/admin/login");
-      return;
-    }
-
-    const query = clientUsername ? `?client=${encodeURIComponent(clientUsername)}` : "";
-    const res = await fetch(`/api/admin/client-project-work${query}`, {
-      headers: { Authorization: `Bearer ${session.access_token}` },
-    });
-
-    if (!res.ok) {
-      setMessage("Could not load client workspace.");
-      setLoading(false);
-      return;
-    }
-
-    const data = (await res.json()) as { clients: ClientPortalAccount[]; workspace: ClientProjectWorkspace | null; related?: RelatedClientProjectData };
-    setClients(data.clients);
-    if (!selectedClient && data.workspace?.clientUsername) setSelectedClient(data.workspace.clientUsername);
-    if (clientUsername && data.workspace?.clientUsername) setSelectedClient(data.workspace.clientUsername);
-    setWorkspace(data.workspace);
-    setRelatedData(data.related ?? { questionnaire: null, monthlyIntakes: [], calendars: [] });
-    setLoading(false);
-  }, [router, selectedClient]);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState(false);
+  const [listAttempt, setListAttempt] = useState(0);
+  const [workspaceAttempt, setWorkspaceAttempt] = useState(0);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        router.push("/admin/login");
-        return;
-      }
-      loadWorkspace(session.access_token);
-    });
-  }, [loadWorkspace, router]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setListLoading(true);
+    setListError(false);
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (signal.aborted) return;
+      if (!session) { router.replace("/admin/login"); return; }
+      const response = await fetch("/api/admin/client-project-work?list=1", {
+        signal, headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!response.ok) throw new Error("Client list unavailable");
+      const data = (await response.json()) as { clients: ProjectClient[] };
+      if (signal.aborted) return;
+      setClients(data.clients);
+      setSelectedClient((current) => data.clients.some((client) => client.username === current) ? current : data.clients[0]?.username ?? "");
+    })().catch(() => { if (!signal.aborted) setListError(true); })
+      .finally(() => { if (!signal.aborted) setListLoading(false); });
+    return () => controller.abort();
+  }, [listAttempt, router]);
+
+  useEffect(() => {
+    if (!selectedClient) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    setWorkspaceError(false);
+    setMessage("");
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (signal.aborted) return;
+      if (!session) { router.replace("/admin/login"); return; }
+      const response = await fetch(`/api/admin/client-project-work?client=${encodeURIComponent(selectedClient)}`, {
+        signal, headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!response.ok) throw new Error("Workspace unavailable");
+      const data = (await response.json()) as { workspace: ClientProjectWorkspace | null; related?: RelatedClientProjectData };
+      if (signal.aborted) return;
+      if (!data.workspace || data.workspace.clientUsername !== selectedClient) throw new Error("Workspace unavailable");
+      setWorkspace(data.workspace);
+      setRelatedData(data.related ?? { questionnaire: null, monthlyIntakes: [], calendars: [] });
+    })().catch(() => { if (!signal.aborted) setWorkspaceError(true); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [router, selectedClient, workspaceAttempt]);
 
   useEffect(() => {
     fetch("/api/astro-magic/factory")
@@ -206,7 +220,7 @@ export default function AdminClientProjectsPage() {
   }, []);
 
   const saveWorkspace = async (workspaceToSave = workspace) => {
-    if (!workspaceToSave) return;
+    if (!workspaceToSave || workspaceToSave.clientUsername !== selectedClient) return;
     setSaving(true);
     setMessage("");
     const { data: { session } } = await supabase.auth.getSession();
@@ -1285,7 +1299,7 @@ export default function AdminClientProjectsPage() {
       <AdminHeader
         title="Client Projects"
         actions={
-          <button onClick={() => saveWorkspace()} disabled={!workspace || saving} className="rounded-xl bg-[#01F17C] px-5 py-2.5 text-sm font-black text-black transition-colors hover:bg-white disabled:opacity-50">
+          <button onClick={() => saveWorkspace()} disabled={loading || workspaceError || workspace?.clientUsername !== selectedClient || saving} className="rounded-xl bg-[#01F17C] px-5 py-2.5 text-sm font-black text-black transition-colors hover:bg-white disabled:opacity-50">
             {saving ? "Saving..." : "Save"}
           </button>
         }
@@ -1297,24 +1311,23 @@ export default function AdminClientProjectsPage() {
           <select
             className={inputClass}
             value={selectedClient}
+            disabled={listLoading || !clients.length || saving || Boolean(uploadingIdeaId || uploadingMoodboardId || uploadingSelectionId || uploadingBrandId || uploadingContentBriefId)}
             onChange={(event) => {
+              setLoading(true);
+              setWorkspaceError(false);
               setSelectedClient(event.target.value);
-              loadWorkspace(undefined, event.target.value);
             }}
           >
+            {!clients.length && <option value="">{listLoading ? "Loading clients…" : "No clients available"}</option>}
             {clients.map((client) => <option key={client.username} value={client.username}>{client.clientName}</option>)}
           </select>
         </label>
+        {listError && <button type="button" onClick={() => setListAttempt((n) => n + 1)} className="mt-3 text-sm text-[#01F17C]">Could not load clients. Retry</button>}
         {message && <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white/65">{message}</p>}
       </div>
 
-      {loading ? (
-        <div className="h-48 animate-pulse rounded-2xl bg-[#111]" />
-      ) : !workspace ? (
-        <div className="rounded-2xl border border-white/10 bg-[#111] p-10 text-center text-sm text-white/45">No active client portal accounts found.</div>
-      ) : (
-        <div className="space-y-6">
-          <div className="sticky top-4 z-20 rounded-2xl border border-white/10 bg-[#080808]/95 p-3 backdrop-blur">
+      {selectedClient && (
+          <div className="sticky top-4 mb-6 z-20 rounded-2xl border border-white/10 bg-[#080808]/95 p-3 backdrop-blur">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:grid-cols-11">
               {adminProjectTabs.map(([tab, label]) => (
                 <button
@@ -1333,6 +1346,16 @@ export default function AdminClientProjectsPage() {
             </div>
           </div>
 
+      )}
+
+      {listError ? null : !listLoading && !selectedClient ? (
+        <div className="rounded-2xl border border-white/10 bg-[#111] p-10 text-center text-sm text-white/45">No active client portal accounts found.</div>
+      ) : workspaceError ? (
+        <button type="button" onClick={() => setWorkspaceAttempt((n) => n + 1)} className="rounded-xl border border-white/10 p-4 text-sm text-[#01F17C]">Could not load this workspace. Retry</button>
+      ) : loading || !workspace || workspace.clientUsername !== selectedClient ? (
+        <div role="status" className="h-48 animate-pulse rounded-2xl bg-[#111] p-5 text-sm text-white/65">Loading {selectedClientName || "workspace"}…</div>
+      ) : (
+        <div className="space-y-6">
           {activeAdminTab === "ideas" && (
           <section className="rounded-2xl border border-white/10 bg-[#111] p-5">
             <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">

@@ -14,7 +14,6 @@ function requiredPermission(pathname: string): keyof TeamAccount["permissions"] 
   if (pathname.startsWith("/admin/careers")) return "canManageCareers";
   if (pathname.startsWith("/admin/content-calendar")) return "canManageContentCalendar";
   if (pathname.startsWith("/admin/ai-factory") || pathname.startsWith("/admin/ai-menu") || pathname.startsWith("/admin/ai-generate") || pathname.startsWith("/admin/ai-film") || pathname.startsWith("/admin/ai-chat") || pathname.startsWith("/admin/ai-gallery")) return "canUseAiTools";
-  if (pathname === "/admin/client-ideas") return "canAddArmsIdeas";
   if (pathname.startsWith("/admin/client-projects")) return "canViewQuestionnaires";
   if (pathname.startsWith("/admin/monthly-intake")) return "canViewMonthlyIntake";
   if (pathname.startsWith("/admin/questionnaires")) return "canViewQuestionnaires";
