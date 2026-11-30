@@ -472,6 +472,7 @@ export async function readClientProjectWorkspace(clientUsername: string, clientN
     const parsed = JSON.parse(row.message) as ClientProjectWorkspace;
     return {
       id: row.id as string,
+      sourceMessage: row.message as string,
       workspace: {
         ...emptyClientProjectWorkspace(clientUsername, clientName),
         ...parsed,

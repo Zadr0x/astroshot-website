@@ -10,6 +10,7 @@ type NavItem = { href: string; label: string; icon: string; permission?: string 
 // Astroshot work surfaces. These pages have always existed but were never linked
 // from the sidebar, so they were only reachable by typing the URL.
 const workItems: NavItem[] = [
+  { href: "/admin/client-ideas", label: "Arms Center Ideas", icon: "⧉", permission: "canAddArmsIdeas" },
   { href: "/admin/client-projects", label: "Client Projects", icon: "⧉", permission: "canViewQuestionnaires" },
   { href: "/admin/questionnaires", label: "Questionnaires", icon: "◎", permission: "canViewQuestionnaires" },
   { href: "/admin/monthly-intake", label: "Monthly Intake", icon: "⇩", permission: "canViewMonthlyIntake" },
@@ -19,15 +20,15 @@ const workItems: NavItem[] = [
 
 // Website CMS surfaces.
 const cmsItems: NavItem[] = [
-  { href: "/admin", label: "Overview", icon: "◈" },
-  { href: "/admin/projects", label: "Projects", icon: "⬡" },
-  { href: "/admin/blog", label: "Blog", icon: "✍" },
-  { href: "/admin/services", label: "Services", icon: "⚡" },
-  { href: "/admin/clients", label: "Clients", icon: "★" },
-  { href: "/admin/content", label: "Site Content", icon: "✦" },
+  { href: "/admin", label: "Overview", icon: "◈", permission: "canManageWebsite" },
+  { href: "/admin/projects", label: "Projects", icon: "⬡", permission: "canManageWebsite" },
+  { href: "/admin/blog", label: "Blog", icon: "✍", permission: "canManageWebsite" },
+  { href: "/admin/services", label: "Services", icon: "⚡", permission: "canManageWebsite" },
+  { href: "/admin/clients", label: "Clients", icon: "★", permission: "canManageWebsite" },
+  { href: "/admin/content", label: "Site Content", icon: "✦", permission: "canManageWebsite" },
   { href: "/admin/submissions", label: "Form Submissions", icon: "◎", permission: "canViewSubmissions" },
-  { href: "/admin/careers", label: "Careers", icon: "◑" },
-  { href: "/admin/settings", label: "Settings", icon: "⚙" },
+  { href: "/admin/careers", label: "Careers", icon: "◑", permission: "canManageCareers" },
+  { href: "/admin/settings", label: "Settings", icon: "⚙", permission: "canManageSettings" },
 ];
 
 type AccountPermissions = Record<string, boolean>;
@@ -38,8 +39,7 @@ export default function AdminSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [permissions, setPermissions] = useState<AccountPermissions | null>(null);
 
-  // Nav items with an explicit permission are hidden until we know the account.
-  // Items without one (website CMS) stay visible exactly as before.
+  // Hide permission-gated navigation until the account is known.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -53,7 +53,7 @@ export default function AdminSidebar() {
         const data = (await res.json()) as { account?: { permissions?: AccountPermissions } };
         if (!cancelled) setPermissions(data.account?.permissions ?? null);
       } catch {
-        /* leave permissions null — gated items stay hidden, CMS items still show */
+        /* keep gated items hidden */
       }
     })();
     return () => {
@@ -85,7 +85,7 @@ export default function AdminSidebar() {
           <span className="text-lg font-black text-white tracking-tight">
             ASTRO<span className="text-[#01F17C]">SHOT</span>
           </span>
-          <p className="text-xs text-[#444444] mt-0.5">CMS Dashboard</p>
+          <p className="text-xs text-[#444444] mt-0.5">Team Dashboard</p>
         </Link>
       </div>
 

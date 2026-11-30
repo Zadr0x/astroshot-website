@@ -1,7 +1,12 @@
 {
-  "task": "admin-sidebar-work-menu",
+  "task": "scoped-arms-ideas-and-cms-navigation",
   "allowed": [
+    "lib/access-control.ts",
+    "lib/client-project-work.ts",
+    "components/admin/AdminAccessShell.tsx",
     "components/admin/AdminSidebar.tsx",
-    ".task-scope.json"
+    ".task-scope.json",
+    "app/admin/client-ideas/page.tsx",
+    "app/api/admin/client-ideas/route.ts"
   ]
 }

@@ -5,6 +5,7 @@ export type TeamRole = "admin" | "team_manager" | "account_manager" | "website_c
 export type TeamPermissions = {
   canManageAccess: boolean;
   canViewQuestionnaires: boolean;
+  canAddArmsIdeas?: boolean;
   canViewMonthlyIntake: boolean;
   canManageContentCalendar: boolean;
   canViewSubmissions: boolean;
