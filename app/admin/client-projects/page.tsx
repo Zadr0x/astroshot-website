@@ -223,31 +223,46 @@ export default function AdminClientProjectsPage() {
     if (!workspaceToSave || workspaceToSave.clientUsername !== selectedClient) return;
     setSaving(true);
     setMessage("");
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      router.push("/admin/login");
-      return;
+    // Keep the submitted snapshot in the editor even when an automatic save fails.
+    setWorkspace((current) => current === workspace ? workspaceToSave : current);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setMessage("Your session ended. Sign in in another tab, then retry Save here. Your edits are still here.");
+        return;
+      }
+
+      const res = await fetch("/api/admin/client-project-work", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(workspaceToSave),
+        signal: AbortSignal.timeout(30000),
+      });
+
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setMessage(res.status === 401
+          ? "Your session ended. Sign in in another tab, then retry Save here. Your edits are still here."
+          : `${data.error ?? "Save failed."} Your edits are still here.`);
+        return;
+      }
+
+      const data = (await res.json()) as { ok?: boolean; workspace?: ClientProjectWorkspace };
+      if (!data.ok || !data.workspace || data.workspace.clientUsername !== workspaceToSave.clientUsername) {
+        setMessage("The dashboard did not confirm the save. Your edits are still here; try Save again.");
+        return;
+      }
+      const saved = data.workspace;
+      setWorkspace((current) => current === workspaceToSave ? saved : current);
+      setMessage("Saved to client dashboard. Any changes made during the save still need to be saved.");
+    } catch {
+      setMessage("Could not reach the dashboard. Your edits are still here; try Save again.");
+    } finally {
+      setSaving(false);
     }
-
-    const res = await fetch("/api/admin/client-project-work", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(workspaceToSave),
-    });
-
-    setSaving(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setMessage(data.error ?? "Save failed.");
-      return;
-    }
-
-    const data = (await res.json()) as { workspace: ClientProjectWorkspace };
-    setWorkspace(data.workspace);
-    setMessage("Saved to client dashboard.");
   };
 
   const createContentCalendarForClient = async () => {

@@ -36,6 +36,9 @@ export default function Navbar() {
     };
   }, [menuOpen]);
 
+  // The dashboard has its own navigation and top-of-page controls.
+  if (pathname === "/admin" || pathname?.startsWith("/admin/")) return null;
+
   const isHome = pathname === "/";
   const transparent = isHome && !scrolled && !menuOpen;
 

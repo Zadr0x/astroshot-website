@@ -1,13 +1,8 @@
 {
-  "task": "shared-client-dashboard-and-stable-client-switching",
+  "task": "fix-dashboard-save-click-and-retry",
   "allowed": [
-    "app/admin/client-projects/page.tsx",
-    "app/api/admin/client-project-work/route.ts",
-    "components/admin/AdminSidebar.tsx",
-    "components/admin/AdminAccessShell.tsx",
-    "lib/access-control.ts",
     ".task-scope.json",
-    "app/admin/client-ideas/page.tsx",
-    "app/api/admin/client-ideas/route.ts"
+    "app/admin/client-projects/page.tsx",
+    "components/Navbar.tsx"
   ]
 }
