@@ -34,9 +34,7 @@ type Props = {
    * previous-ads context). Merged over the payload right before POST so the API
    * validator, which always checks the monthly fields, sees them.
    */
-  extraPayload?: Record<string, unknown>;
-  /** Fired instead of onSubmitted when the setup brief is submitted. */
-  onSubmitSetup?: (payload: MediaBuyingClinicQuestionnairePayload) => void;
+
 };
 
 type AutoSaveState = "idle" | "saving" | "saved" | "error";
@@ -281,8 +279,6 @@ export default function MediaBuyingClinicQuestionnaire({
   onSubmitted,
   phase = "setup",
   isClinic = true,
-  extraPayload,
-  onSubmitSetup,
 }: Props) {
   const [payload, setPayload] = useState<MediaBuyingClinicQuestionnairePayload>(() => {
     const initial = emptyMediaBuyingClinicQuestionnairePayload();
@@ -290,18 +286,6 @@ export default function MediaBuyingClinicQuestionnaire({
     return initial;
   });
   const [activeStep, setActiveStep] = useState(0);
-  // Setup briefs collect this month's plan into their own slice and hand it up on
-  // submit; it is merged into the payload right before POST.
-  const [setupMonthPlanDraft, setSetupMonthPlanDraft] = useState<MediaBuyingClinicQuestionnairePayload>(() => {
-    const initial = emptyMediaBuyingClinicQuestionnairePayload();
-    const seed = (extraPayload as { monthPlan?: MediaBuyingClinicQuestionnairePayload["monthPlan"] } | undefined)?.monthPlan;
-    if (seed) initial.monthPlan = { ...initial.monthPlan, ...seed };
-    return initial;
-  });
-  const setSetupMonthPlanField = (path: string, value: unknown) => {
-    setSetupMonthPlanDraft((current) => updatePath(current, path.split("."), value));
-    setAutoSaveState("idle");
-  };
   const [touchedSteps, setTouchedSteps] = useState<Record<number, true>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -342,14 +326,9 @@ export default function MediaBuyingClinicQuestionnaire({
         (path) => path !== "identity.mohApproval" && path !== "identity.mohOwner"
       );
     }
-    let base = REQUIRED_BY_STEP[stepId] ?? [];
-    // A setup brief keeps its month plan in the extra payload until submit, so it
-    // must not be graded against the local form state.
-    if (stepId === "monthPlan") {
-      base = extraPayload
-        ? MONTH_PLAN_REQUIRED.filter((path) => !isPathFilled(extraPayload, path))
-        : MONTH_PLAN_REQUIRED;
-    }
+    const base = stepId === "monthPlan" || stepId === "setupMonthPlan"
+      ? MONTH_PLAN_REQUIRED
+      : REQUIRED_BY_STEP[stepId] ?? [];
     // MoH owner is only required when the clinic says they already have approval.
     if (stepId === "identity" && payload.identity.mohApproval === "Yes" && !base.includes("identity.mohOwner")) {
       return [...base, "identity.mohOwner"];
@@ -357,15 +336,10 @@ export default function MediaBuyingClinicQuestionnaire({
     return base;
   };
 
-  // The setup brief stores the month plan outside the form payload; the monthly
-  // brief owns it directly. Grade whichever copy is authoritative.
-  const validationSource: MediaBuyingClinicQuestionnairePayload =
-    extraPayload && section.id === "monthPlan"
-      ? ({ ...payload, ...extraPayload } as MediaBuyingClinicQuestionnairePayload)
-      : payload;
-
   const invalidPathsFor = (stepId: string): string[] =>
-    activeRequired(stepId).filter((path) => !isPathFilled(validationSource, path));
+    activeRequired(stepId).filter((path) => path === "monthPlan.adBudgetExact"
+      ? !isPathFilled(payload, path) || !Number.isFinite(Number(readPath(payload, path)))
+      : !isPathFilled(payload, path));
 
   const isStepValid = (index: number): boolean => {
     const target = visibleSections[index];
@@ -744,6 +718,7 @@ export default function MediaBuyingClinicQuestionnaire({
   };
 
   const handleSubmit = async () => {
+    if (submittingRef.current || !loadedDraft) return;
     // Submitting mid-upload would silently drop the file from the brief.
     if (uploading) {
       setSubmitError("Please wait — your file is still uploading.");
@@ -765,19 +740,6 @@ export default function MediaBuyingClinicQuestionnaire({
       return;
     }
 
-    // Setup briefs are not submitted here — the portal merges the month plan
-    // into the payload and continues to the monthly brief.
-    if (onSubmitSetup) {
-      submittingRef.current = true;
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      onSubmitSetup(payload);
-      submittingRef.current = false;
-      return;
-    }
-
     setSubmitting(true);
     // Set BEFORE clearing the timer. A timer callback may already be past its
     // submittingRef check and awaiting its fetch; the flag must be true first
@@ -790,27 +752,29 @@ export default function MediaBuyingClinicQuestionnaire({
       saveTimerRef.current = null;
     }
 
-    const res = await fetch("/api/client-questionnaire", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        questionnaireType: "media_buying_clinic",
-        questionnaire: extraPayload ? { ...payload, ...extraPayload } : payload,
-      }),
-    });
-
-    setSubmitting(false);
-    submittingRef.current = false;
-
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setSubmitError(data.error ?? "Submission failed");
-      return;
+    try {
+      const res = await fetch("/api/client-questionnaire", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionnaireType: "media_buying_clinic", questionnaire: payload }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setSubmitError(res.status === 401
+          ? "Your session ended. Sign in in another tab, then submit again here. Your answers are still here."
+          : data.error ?? "Submission was not confirmed. Your answers are still here; try again.");
+        return;
+      }
+      lastSavedRef.current = JSON.stringify(payload);
+      setAutoSaveState("saved");
+      onSubmitted();
+    } catch {
+      setSubmitError("Could not reach the dashboard. Your answers are still here; try submitting again.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
-
-    lastSavedRef.current = JSON.stringify(payload);
-    setAutoSaveState("saved");
-    onSubmitted();
   };
 
   const fileList = (files: UploadedBrandAsset[], target: FileTarget, emptyLabel: string) => (
@@ -1191,9 +1155,9 @@ export default function MediaBuyingClinicQuestionnaire({
               <div className="space-y-6">
                 <AreaField
                   label="What do you want to promote this month?"
-                  path="__setupMonthPlan.promoting"
-                  payload={setupMonthPlanDraft}
-                  setField={setSetupMonthPlanField}
+                  path="monthPlan.promoting"
+                  payload={payload}
+                  setField={setField}
                   placeholder="A service, an offer, a doctor, the clinic as a whole…"
                   required
                   invalid={showErrorFor("monthPlan.promoting")}
@@ -1201,18 +1165,18 @@ export default function MediaBuyingClinicQuestionnaire({
                 <div className="grid gap-4 md:grid-cols-2">
                   <SelectField
                     label="Primary goal for this month"
-                    path="__setupMonthPlan.primaryGoal"
-                    payload={setupMonthPlanDraft}
-                    setField={setSetupMonthPlanField}
+                    path="monthPlan.primaryGoal"
+                    payload={payload}
+                    setField={setField}
                     options={mediaBuyingPrimaryGoalOptions}
                     required
                     invalid={showErrorFor("monthPlan.primaryGoal")}
                   />
                   <TextField
                     label="Monthly ad budget paid to Meta, in KWD"
-                    path="__setupMonthPlan.adBudgetExact"
-                    payload={setupMonthPlanDraft}
-                    setField={setSetupMonthPlanField}
+                    path="monthPlan.adBudgetExact"
+                    payload={payload}
+                    setField={setField}
                     placeholder="e.g. 800"
                     hint="This is the ad budget paid to Meta. It does not include Astroshot's fee."
                     inputMode="numeric"
@@ -1221,18 +1185,18 @@ export default function MediaBuyingClinicQuestionnaire({
                   />
                   <TextField
                     label="How many bookings a month would make you happy?"
-                    path="__setupMonthPlan.monthlyBookingTarget"
-                    payload={setupMonthPlanDraft}
-                    setField={setSetupMonthPlanField}
+                    path="monthPlan.monthlyBookingTarget"
+                    payload={payload}
+                    setField={setField}
                     placeholder="e.g. 40 bookings, or 3 new patients per doctor"
                     required
                     invalid={showErrorFor("monthPlan.monthlyBookingTarget")}
                   />
                   <TextField
                     label="Price of the service we're promoting (KWD)"
-                    path="__setupMonthPlan.servicePrice"
-                    payload={setupMonthPlanDraft}
-                    setField={setSetupMonthPlanField}
+                    path="monthPlan.servicePrice"
+                    payload={payload}
+                    setField={setField}
                     placeholder="e.g. 250 per session"
                     inputMode="numeric"
                     required
@@ -1689,7 +1653,7 @@ export default function MediaBuyingClinicQuestionnaire({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={submitting}
+                disabled={submitting || !loadedDraft}
                 className="rounded-xl bg-[#01F17C] px-6 py-3 text-sm font-black text-[#050505] transition-colors hover:bg-white disabled:opacity-50"
               >
                 {submitting

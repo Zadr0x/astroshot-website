@@ -1,8 +1,8 @@
 {
-  "task": "fix-dashboard-save-click-and-retry",
+  "task": "restore-clinic-questionnaire-submission",
   "allowed": [
     ".task-scope.json",
-    "app/admin/client-projects/page.tsx",
-    "components/Navbar.tsx"
+    "app/client/media-buying-clinic-questionnaire.tsx",
+    "app/client/page.tsx"
   ]
 }
