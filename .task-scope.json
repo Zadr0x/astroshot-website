@@ -1,8 +1,9 @@
 {
-  "task": "restore-clinic-questionnaire-submission",
+  "task": "karv-founder-question",
   "allowed": [
     ".task-scope.json",
-    "app/client/media-buying-clinic-questionnaire.tsx",
-    "app/client/page.tsx"
+    "app/client/page.tsx",
+    "app/admin/questionnaires/page.tsx",
+    "lib/client-questionnaire.ts"
   ]
 }

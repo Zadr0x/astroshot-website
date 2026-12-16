@@ -1986,6 +1986,19 @@ export default function ClientPortalPage() {
                     />
                   </label>
                 ))}
+                {clientName.trim().toLowerCase() === "karv" && (
+                  <label className="block md:col-span-2">
+                    <span className="mb-2 block text-sm font-bold text-white">Tell us your story</span>
+                    <span className="mb-3 block text-sm leading-6 text-white/65">
+                      Reem, in your own words, how did you get started in architecture? What first sparked the idea for Karv, and why did you decide to start the brand?
+                    </span>
+                    <textarea
+                      className={textAreaClass}
+                      value={payload.identity.founderStory ?? ""}
+                      onChange={(e) => setField("identity.founderStory", e.target.value)}
+                    />
+                  </label>
+                )}
               </div>
             )}
 

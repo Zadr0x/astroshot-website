@@ -427,6 +427,7 @@ export default function AdminQuestionnairesPage() {
                       <div className="space-y-6">
                         <div className="grid gap-4 md:grid-cols-4">
                           <DetailBlock title="Instagram" value={q.identity.instagram} />
+                          {q.identity.founderStory && <DetailBlock title="Tell us your story" value={q.identity.founderStory} />}
                           <DetailBlock title="Industry" value={q.identity.industry} />
                           <DetailBlock title="Location" value={q.identity.location} />
                           <DetailBlock title="Website" value={q.identity.website} />

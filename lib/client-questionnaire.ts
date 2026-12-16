@@ -15,6 +15,7 @@ export type QuestionnairePayload = {
     instagram: string;
     industry: string;
     location: string;
+    founderStory?: string;
   };
   strategy: {
     primaryGoal: string;
