@@ -917,7 +917,7 @@ export default function ClientPortalPage() {
                       {(item.images ?? []).map((image) => (
                         <a key={image.id} href={image.url} target="_blank" className="block overflow-hidden rounded-xl bg-black/30">
                           <span className={isOutfitSection ? "block aspect-[3/4] max-h-64" : "block h-40"}>
-                            <img src={image.url} alt="" className={isOutfitSection ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
+                            <img loading="lazy" decoding="async" src={image.url} alt="" className={isOutfitSection ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
                           </span>
                           {image.caption && <p className="px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white/40">{image.caption}</p>}
                         </a>
@@ -929,7 +929,7 @@ export default function ClientPortalPage() {
                       target="_blank"
                       className={isOutfitSection ? "mx-auto block aspect-[3/4] max-h-72 w-full max-w-[220px] bg-black/30" : "block h-48 bg-black/30"}
                     >
-                      <img src={item.imageUrl} alt="" className={isOutfitSection ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
+                      <img loading="lazy" decoding="async" src={item.imageUrl} alt="" className={isOutfitSection ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
                     </a>
                   ) : null}
                   <div className="p-4">
@@ -1150,7 +1150,7 @@ export default function ClientPortalPage() {
                                   <article key={item.id} className={`grid gap-3 rounded-xl border bg-white/[0.03] p-3 sm:grid-cols-[88px_1fr] ${type === "do" ? "border-[#01F17C]/20" : "border-red-400/20"}`}>
                                     {item.imageUrl && (
                                       <a href={item.imageUrl} target="_blank" className="block overflow-hidden rounded-lg">
-                                        <img src={item.imageUrl} alt="" className="h-20 w-full object-cover sm:h-full" />
+                                        <img loading="lazy" decoding="async" src={item.imageUrl} alt="" className="h-20 w-full object-cover sm:h-full" />
                                       </a>
                                     )}
                                     <div className={item.imageUrl ? "" : "sm:col-span-2"}>
@@ -1237,7 +1237,7 @@ export default function ClientPortalPage() {
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           {moodboardImages.map((image) => (
                             <a key={image.id} href={image.url} target="_blank" className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
-                              <img src={image.url} alt="" className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                              <img loading="lazy" decoding="async" src={image.url} alt="" className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
                               {image.caption && <p className="px-3 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white/45">{image.caption}</p>}
                             </a>
                           ))}
@@ -1250,7 +1250,7 @@ export default function ClientPortalPage() {
                       <article key={idea.id} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
                         {idea.visualUrl ? (
                           <a href={idea.visualUrl} target="_blank" className="block h-44 bg-black/30 md:h-48">
-                            <img src={idea.visualUrl} alt="" className="h-full w-full object-cover" />
+                            <img loading="lazy" decoding="async" src={idea.visualUrl} alt="" className="h-full w-full object-cover" />
                           </a>
                         ) : null}
                         <div className="p-4">
@@ -1367,7 +1367,7 @@ export default function ClientPortalPage() {
                             }`}
                           >
                             <div className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-white ${selected ? "border-[#01F17C] shadow-[0_0_20px_rgba(1,241,124,0.18)]" : "border-white/15"}`}>
-                              <img src={model.previewUrl || model.url} alt="" className="h-full w-full object-cover object-top" />
+                              <img loading="lazy" decoding="async" src={model.previewUrl || model.url} alt="" className="h-full w-full object-cover object-top" />
                             </div>
                             <div className="min-w-0">
                               <p className={`text-sm font-black ${selected ? "text-[#01F17C]" : "text-white"}`}>{model.name || "Model"}</p>

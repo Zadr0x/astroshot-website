@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import PreviewVideo from "../preview-video";
 import {
   arrangePostsForInstagramGrid,
   restorePostsFromInstagramGrid,
@@ -507,14 +508,14 @@ export default function ClientContentPreviewPage() {
               <div className="overflow-hidden rounded-2xl bg-black">
                 {selected.mediaUrl ? (
                   selected.mediaType === "video" ? (
-                    <video src={selected.mediaUrl} poster={selected.thumbnailUrl || undefined} controls playsInline className="max-h-[72vh] w-full bg-black object-contain" />
+                    <PreviewVideo key={selected.mediaUrl} src={selected.mediaUrl} poster={selected.thumbnailUrl || undefined} className="max-h-[72vh] w-full bg-black object-contain" />
                   ) : selected.mediaType === "carousel" ? (
                     <div className="relative bg-black">
                       {(() => {
                         const carouselItems = carouselFallbackItems(selected);
                         const activeItem = carouselItems[selectedSlideIndex] ?? carouselItems[0];
                         return activeItem?.mediaType === "video" ? (
-                          <video src={activeItem.originalUrl || activeItem.url} poster={activeItem.thumbnailUrl || undefined} controls playsInline className="max-h-[72vh] w-full bg-black object-contain" />
+                          <PreviewVideo key={activeItem.url || activeItem.originalUrl} src={activeItem.url || activeItem.originalUrl} poster={activeItem.thumbnailUrl || undefined} className="max-h-[72vh] w-full bg-black object-contain" />
                         ) : (
                           <img src={activeItem?.url || selected.mediaUrl} alt="" className="max-h-[72vh] w-full bg-black object-contain" />
                         );
@@ -715,7 +716,7 @@ export default function ClientContentPreviewPage() {
                       >
                         <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-black/40">
                           {postThumbUrl(post) ? (
-                            <img src={postThumbUrl(post)} alt="" className="h-full w-full object-cover" />
+                            <img loading="lazy" decoding="async" src={postThumbUrl(post)} alt="" className="h-full w-full object-cover" />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-[10px] font-black text-white/25">NEW</div>
                           )}
@@ -777,7 +778,7 @@ export default function ClientContentPreviewPage() {
                       aria-label={highlight.iconUrl ? `Download ${highlight.label || "highlight"}` : undefined}
                     >
                       {highlight.iconUrl ? (
-                        <img src={highlight.iconUrl} alt="" className="h-full w-full object-cover" />
+                        <img loading="lazy" decoding="async" src={highlight.iconUrl} alt="" className="h-full w-full object-cover" />
                       ) : (
                         <span className="text-xs text-white/25">+</span>
                       )}
@@ -854,9 +855,9 @@ export default function ClientContentPreviewPage() {
                 post.mediaType === "video" ? (
                   <>
                     {post.thumbnailUrl ? (
-                      <img src={post.thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      <img loading="lazy" decoding="async" src={post.thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                     ) : (
-                      <video src={`${post.mediaUrl}#t=0.2`} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                      <div aria-hidden="true" className="h-full w-full bg-[#181818]" />
                     )}
                     <span className="absolute right-2 top-2 text-xl text-white drop-shadow">▣</span>
                   </>
@@ -864,17 +865,17 @@ export default function ClientContentPreviewPage() {
                   <>
                     {carouselFallbackItems(post)[0]?.mediaType === "video" ? (
                       carouselFallbackItems(post)[0]?.thumbnailUrl ? (
-                        <img src={carouselFallbackItems(post)[0].thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        <img loading="lazy" decoding="async" src={carouselFallbackItems(post)[0].thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                       ) : (
-                        <video src={`${carouselFallbackItems(post)[0]?.url || post.mediaUrl}#t=0.2`} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" muted playsInline preload="metadata" />
+                        <div aria-hidden="true" className="h-full w-full bg-[#181818]" />
                       )
                     ) : (
-                      <img src={carouselPreviewUrl(carouselFallbackItems(post)[0]) || post.mediaUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      <img loading="lazy" decoding="async" src={carouselPreviewUrl(carouselFallbackItems(post)[0]) || post.mediaUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                     )}
                     <span className="absolute right-2 top-2 rounded-md bg-black/60 px-1.5 py-1 text-[9px] font-black text-white">{post.carouselItems?.length || 1}</span>
                   </>
                 ) : (
-                  <img src={post.mediaUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  <img loading="lazy" decoding="async" src={post.mediaUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 )
               ) : (
                 <div className="flex h-full w-full items-center justify-center px-2 text-center text-[10px] font-bold uppercase tracking-widest text-white/20">

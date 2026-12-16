@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import PreviewVideo from "../../preview-video";
 import type { CalendarStory, ContentCalendar } from "@/lib/content-calendar";
 
 const statusCopy: Record<string, string> = {
@@ -155,7 +156,7 @@ export default function ClientStoriesPreviewPage() {
             <div className="bg-black">
               {selected.mediaUrl ? (
                 selected.mediaType === "video" ? (
-                  <video src={selected.mediaUrl} poster={selected.thumbnailUrl || undefined} controls playsInline className="max-h-[78vh] w-full bg-black object-contain" />
+                  <PreviewVideo key={selected.mediaUrl} src={selected.mediaUrl} poster={selected.thumbnailUrl || undefined} className="max-h-[78vh] w-full bg-black object-contain" />
                 ) : (
                   <img src={selected.mediaUrl} alt="" className="max-h-[78vh] w-full bg-black object-contain" />
                 )
@@ -202,14 +203,14 @@ export default function ClientStoriesPreviewPage() {
                 story.mediaType === "video" ? (
                   <>
                     {story.thumbnailUrl ? (
-                      <img src={story.thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      <img loading="lazy" decoding="async" src={story.thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                     ) : (
-                      <video src={`${story.mediaUrl}#t=0.2`} className="h-full w-full object-cover" muted playsInline preload="auto" />
+                      <div aria-hidden="true" className="h-full w-full bg-[#181818]" />
                     )}
                     <span className="absolute right-2 top-2 rounded-md bg-black/70 px-2 py-1 text-[10px] text-white">Video</span>
                   </>
                 ) : (
-                  <img src={story.mediaUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  <img loading="lazy" decoding="async" src={story.mediaUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 )
               ) : (
                 <div className="flex h-full w-full items-center justify-center px-2 text-center text-[10px] font-bold uppercase tracking-widest text-white/20">

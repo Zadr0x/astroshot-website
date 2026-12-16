@@ -182,14 +182,16 @@ async function downloadSingleFile({
     const absoluteSourceUrl = absoluteUrl(sourceUrl, requestUrl);
     const response = await fetch(absoluteSourceUrl);
     if (!response.ok) throw new Error(`Media failed with ${response.status}`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!response.body) throw new Error("Media response has no body");
     const contentType = response.headers.get("content-type") ?? fallbackContentType(absoluteSourceUrl);
+    const length = response.headers.get("content-length");
+    const encoding = response.headers.get("content-encoding");
 
-    return new Response(bytes, {
+    return new Response(response.body, {
       headers: {
         "Content-Type": contentType || "application/octet-stream",
         "Content-Disposition": `attachment; filename="${fileName}${extensionFor(absoluteSourceUrl, contentType)}"`,
-        "Content-Length": String(bytes.length),
+        ...(length && (!encoding || encoding === "identity") ? { "Content-Length": length } : {}),
         "Cache-Control": "private, no-store",
       },
     });
