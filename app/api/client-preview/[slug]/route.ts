@@ -48,7 +48,14 @@ export async function GET(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Could not load preview" }, { status: 500 });
   }
 
-  return NextResponse.json({ calendar: parseContentCalendar(data?.value, normalizedSlug) });
+  const calendar = parseContentCalendar(data?.value, normalizedSlug);
+  if (new URL(request.url).searchParams.get("summary") === "new-post-count") {
+    return NextResponse.json(
+      { newPostCount: calendar.posts.filter((post) => post.isNew).length },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return NextResponse.json({ calendar });
 }
 
 export async function PATCH(request: Request, context: RouteContext) {

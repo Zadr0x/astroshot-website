@@ -178,7 +178,7 @@ export default function ClientPortalPage() {
   }, []);
 
   useEffect(() => {
-    if (loginState !== "signed-in" || !clientName) {
+    if (loginState !== "signed-in" || portalView !== "dashboard" || !clientName) {
       setNewContentCount(0);
       return;
     }
@@ -190,12 +190,11 @@ export default function ClientPortalPage() {
       return;
     }
 
-    fetch(`/api/client-preview/${previewSlug}`)
+    fetch(`/api/client-preview/${previewSlug}?summary=new-post-count`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { calendar?: { posts?: Array<{ isNew?: boolean }> } } | null) => {
+      .then((data: { newPostCount?: number } | null) => {
         if (cancelled) return;
-        const count = (data?.calendar?.posts ?? []).filter((post) => post.isNew).length;
-        setNewContentCount(count);
+        setNewContentCount(data?.newPostCount ?? 0);
       })
       .catch(() => {
         if (!cancelled) setNewContentCount(0);
@@ -204,7 +203,7 @@ export default function ClientPortalPage() {
     return () => {
       cancelled = true;
     };
-  }, [loginState, clientName]);
+  }, [loginState, portalView, clientName]);
 
   useEffect(() => {
     if (loginState !== "signed-in") return;
@@ -238,7 +237,7 @@ export default function ClientPortalPage() {
   }, [loginState, monthlyPlan.month]);
 
   useEffect(() => {
-    if (loginState !== "signed-in") return;
+    if (loginState !== "signed-in" || portalView !== "dashboard") return;
     let cancelled = false;
     setProjectWorkspaceLoading(true);
     fetch("/api/client-project-work")
@@ -259,10 +258,10 @@ export default function ClientPortalPage() {
     return () => {
       cancelled = true;
     };
-  }, [loginState]);
+  }, [loginState, portalView]);
 
   useEffect(() => {
-    if (loginState !== "signed-in") return;
+    if (loginState !== "signed-in" || portalView !== "dashboard" || dashboardTab !== "models") return;
     let cancelled = false;
     setModelsLoading(true);
     fetch("/api/astro-magic/factory")
@@ -279,7 +278,7 @@ export default function ClientPortalPage() {
     return () => {
       cancelled = true;
     };
-  }, [loginState]);
+  }, [loginState, portalView, dashboardTab]);
 
   const progress = useMemo(() => ((activeStep + 1) / questionnaireSections.length) * 100, [activeStep]);
 
